@@ -13,18 +13,15 @@ import {
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  ArrowUpRight,
   Bot,
   Check,
   ChevronRight,
   Clock3,
   Copy,
   Folder,
-  FolderPlus,
   Grid2X2,
   KeyRound,
   LayoutGrid,
-  Link2,
   List,
   LogOut,
   Menu,
@@ -56,7 +53,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AnimatedText } from "@/components/animated-text";
 import { AuthBoot, AuthScreen } from "@/components/auth/auth-screen";
-import { Counter } from "@/components/counter";
 import { Logo } from "@/components/logo";
 import { SiteFavicon } from "@/components/site-favicon";
 import { VaultView, type VaultSection } from "@/components/vault/vault-view";
@@ -69,7 +65,6 @@ import {
   type AccountUser,
   type RemoteCollection,
 } from "@/lib/account";
-import { shake } from "@/lib/animations";
 import { usePanelEntrance } from "@/lib/panel-motion";
 import {
   findVaultLogin,
@@ -86,8 +81,10 @@ import {
   cleanTrackingUrl,
   linksToMarkdown,
   initialCollection,
+  isPmscCategory,
   mergeBackup,
   normalizeUrl,
+  PMSC,
   STORAGE_KEY,
   suggestedName,
   UNCATEGORIZED,
@@ -170,8 +167,6 @@ export default function Home() {
   const [focusMode, setFocusMode] = useState(false);
   const [sort, setSort] = useState("newest");
   const [layout, setLayout] = useState("grid");
-  const [quickUrl, setQuickUrl] = useState("");
-  const [quickError, setQuickError] = useState("");
   const [editor, setEditor] = useState<Editor | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [fieldError, setFieldError] = useState<{
@@ -188,7 +183,8 @@ export default function Home() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
-  const quickUrlRef = useRef<HTMLInputElement>(null);
+  const editorDrafts = useRef(new Map<string, Editor>());
+  const editorDraftKey = useRef("");
   const collectionRef = useRef<Collection>(EMPTY);
   const sessionRef = useRef<AccountUser | null>(null);
   const revisionRef = useRef(0);
@@ -275,7 +271,7 @@ export default function Home() {
 
   // GSAP entrance for the shelf and the library panels (reduced motion skips it).
   usePanelEntrance(sidebarRef, {
-    selector: ".main-nav button, .category-nav button, .new-category, .backup-nav",
+    selector: ".main-nav button, .category-nav button",
     active: Boolean(session),
     y: 10,
     stagger: 0.035,
@@ -474,6 +470,13 @@ export default function Home() {
     setSession(null);
     setReady(false);
     setAuthNotice(message);
+    editorDrafts.current.clear();
+    setEditor(null);
+    setEditorOpen(false);
+    setView("all");
+    setCategory("");
+    setQuery("");
+    setSection("library");
     setSyncState("idle");
     setSyncError("");
     pendingRef.current = null;
@@ -691,6 +694,7 @@ export default function Home() {
   function navigate(nextView: View, nextCategory = "") {
     setView(nextView);
     setCategory(nextCategory);
+    if (nextCategory === PMSC || category === PMSC) setQuery("");
     setSection("library");
     setMobileOpen(false);
   }
@@ -703,36 +707,34 @@ export default function Home() {
       notify("Preferência aplicada somente nesta sessão.");
     }
   }
-  function openEditor(link?: AppLink, url = "") {
+  function openEditor(link?: AppLink) {
+    const defaultCategory = category || UNCATEGORIZED;
+    const key = link ? `edit:${link.id}` : `new:${defaultCategory}`;
+    const draft = editorDrafts.current.get(key);
+    editorDraftKey.current = key;
     setFieldError(null);
     setEditor(
-      link
-        ? {
-            link,
-            url: link.url,
-            name: link.name,
-            category: link.category,
-            favorite: link.favorite,
-          }
-        : {
-            url,
-            name: url ? suggestedName(url) : "",
-            category: category || UNCATEGORIZED,
-            favorite: false,
-          },
+      draft ?? (link
+        ? { link, url: link.url, name: link.name, category: link.category, favorite: link.favorite }
+        : { url: "", name: "", category: defaultCategory, favorite: false }),
     );
     setEditorOpen(true);
   }
-  function quickAdd(event: FormEvent) {
-    event.preventDefault();
+  function closeEditor(keepDraft: boolean) {
+    if (keepDraft && editor) editorDrafts.current.set(editorDraftKey.current, editor);
+    else editorDrafts.current.delete(editorDraftKey.current);
+    setEditorOpen(false);
+    setEditor(null);
+  }
+  async function copyVisibleLinks() {
     try {
-      const url = normalizeUrl(quickUrl);
-      setQuickError("");
-      openEditor(undefined, url);
-    } catch (error) {
-      setQuickError((error as Error).message);
-      shake(quickUrlRef.current);
-      document.getElementById("quick-url")?.focus();
+      await navigator.clipboard.writeText(linksToMarkdown(visible));
+      notify(`${visible.length} links copiados em Markdown.`);
+    } catch {
+      setNotice({
+        message: "Não foi possível copiar. Permita acesso à área de transferência e tente novamente.",
+        error: true,
+      });
     }
   }
   function saveLink(event: FormEvent) {
@@ -746,7 +748,8 @@ export default function Home() {
       document.getElementById("link-url")?.focus();
       return;
     }
-    if (!editor.name.trim()) {
+    const name = editor.name.trim() || (editor.link ? "" : suggestedName(url));
+    if (!name) {
       setFieldError({
         field: "name",
         message: "Dê um nome para encontrar este app depois.",
@@ -784,11 +787,12 @@ export default function Home() {
         throw new Error("Limite de 2.000 apps atingido.");
       const link: AppLink = {
         id: editor.link?.id || crypto.randomUUID(),
-        name: editor.name.trim(),
+        name,
         url,
-        category: current.categories.includes(editor.category)
-          ? editor.category
-          : UNCATEGORIZED,
+        category:
+          editor.category === PMSC || current.categories.includes(editor.category)
+            ? editor.category
+            : UNCATEGORIZED,
         favorite: editor.favorite,
         createdAt: editor.link?.createdAt || Date.now(),
         lastOpened:
@@ -803,9 +807,7 @@ export default function Home() {
       };
     });
     if (result) {
-      setEditorOpen(false);
-      setEditor(null);
-      setQuickUrl("");
+      closeEditor(false);
       notify(
         editor.link ? "Alterações salvas." : "App adicionado à sua coleção.",
       );
@@ -863,7 +865,7 @@ export default function Home() {
                 : [
                     {
                       ...removed,
-                      category: current.categories.includes(removed.category)
+                      category: removed.category === PMSC || current.categories.includes(removed.category)
                         ? removed.category
                         : UNCATEGORIZED,
                     },
@@ -898,6 +900,7 @@ export default function Home() {
       return;
     }
     if (
+      isPmscCategory(name) ||
       name.toLocaleLowerCase("pt-BR") ===
         UNCATEGORIZED.toLocaleLowerCase("pt-BR") ||
       collection.categories.some(
@@ -1014,6 +1017,9 @@ export default function Home() {
     [collection, query, view, category, sort],
   );
   const favorites = collection.links.filter((link) => link.favorite).length;
+  const pmscCount = collection.links.filter((link) => link.category === PMSC).length;
+  const inPmsc = section === "library" && category === PMSC;
+  const inAllApps = section === "library" && view === "all" && !category;
   const title =
     category ||
     (view === "favorites"
@@ -1026,20 +1032,7 @@ export default function Home() {
       ? "Senhas de sites"
       : section === "providers"
         ? "Chaves de IA"
-        : "Biblioteca";
-  const quickPreview = useMemo(() => {
-    if (!quickUrl.trim()) return null;
-    try {
-      const url = normalizeUrl(quickUrl);
-      return {
-        url,
-        host: new URL(url).hostname.replace(/^www\./, ""),
-        name: suggestedName(url),
-      };
-    } catch {
-      return null;
-    }
-  }, [quickUrl]);
+        : inPmsc ? PMSC : "Biblioteca";
   const editorPreview = useMemo(() => {
     if (!editor?.url.trim()) return null;
     try {
@@ -1053,26 +1046,35 @@ export default function Home() {
       return null;
     }
   }, [editor]);
+  function workspaceLinks() {
+    return (
+      <>
+        <button
+          className={inAllApps ? "selected" : ""}
+          onClick={() => navigate("all")}
+          aria-current={inAllApps ? "page" : undefined}
+        >
+          <LayoutGrid size={18} aria-hidden="true" />
+          <span className="nav-label">Todos os apps</span>
+          <small aria-hidden="true">{collection.links.length}</small>
+        </button>
+        <button
+          className={inPmsc ? "selected" : ""}
+          onClick={() => navigate("all", PMSC)}
+          aria-current={inPmsc ? "page" : undefined}
+        >
+          <ShieldCheck size={18} aria-hidden="true" />
+          <span className="nav-label">PMSC</span>
+          <small aria-hidden="true">{pmscCount}</small>
+        </button>
+      </>
+    );
+  }
   function sidebarContent() {
     return (
       <>
-        <div className="workspace-label">SEU ESPAÇO</div>
         <nav aria-label="Biblioteca" className="main-nav">
-          <button
-            className={section === "library" && view === "all" && !category ? "selected" : ""}
-            onClick={() => navigate("all")}
-            aria-current={section === "library" && view === "all" && !category ? "page" : undefined}
-          >
-            <LayoutGrid size={18} />
-            <span className="nav-label">
-              <AnimatedText
-                text="Todos os apps"
-                active={section === "library" && view === "all" && !category}
-                interactive
-              />
-            </span>
-            <small>{collection.links.length}</small>
-          </button>
+          {workspaceLinks()}
           <button
             className={section === "library" && view === "favorites" ? "selected" : ""}
             onClick={() => navigate("favorites")}
@@ -1188,54 +1190,6 @@ export default function Home() {
             </small>
           </button>
         </nav>
-        <button
-          className="new-category"
-          onClick={() => {
-            setMobileOpen(false);
-            setManageCategories(true);
-          }}
-        >
-          <FolderPlus size={17} />
-          Nova categoria
-        </button>
-        <div className="sidebar-bottom">
-          <div className="local-note account-note">
-            <span className="local-note-icon">
-              <ShieldCheck size={19} />
-            </span>
-            <strong>{session?.username}</strong>
-            <p>
-              Seus apps ficam na sua conta
-              <br />e abrem em qualquer aparelho.
-            </p>
-          </div>
-          <button
-            className="backup-nav"
-            onClick={() => {
-              setMobileOpen(false);
-              setBackupOpen(true);
-            }}
-          >
-            <ArrowDownToLine size={17} />
-            Importar e exportar
-            <ChevronRight size={15} />
-          </button>
-          <button
-            className="backup-nav"
-            onClick={() => {
-              setMobileOpen(false);
-              void leaveAccount();
-            }}
-          >
-            <LogOut size={17} />
-            Sair da conta
-            <ChevronRight size={15} />
-          </button>
-          <div className="sidebar-foot">
-            <span className="tiny-mark">m.</span>
-            <span>Menos abas. Mais foco.</span>
-          </div>
-        </div>
       </>
     );
   }
@@ -1253,13 +1207,12 @@ export default function Home() {
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.24, ease: "easeOut" }}>
     <div className={`app-shell ${focusMode && section === "library" ? "focus-mode" : ""}`}>
-      <a className="skip-link" href="#collection">
-        Ir para os apps
+      <a className="skip-link" href="#workspace-content">
+        Ir para o conteúdo
       </a>
       <aside className="sidebar" ref={sidebarRef}>
         <div className="brand-area">
           <Logo />
-          <span className="personal-badge">PESSOAL</span>
         </div>
         {sidebarContent()}
       </aside>
@@ -1293,14 +1246,12 @@ export default function Home() {
                     : "Sincronizado"}
           </span>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                className="profile-avatar"
-                aria-label={`Conta de ${session.username}`}
-                title={`Conta de ${session.username}`}
-              >
-                {session.username.slice(0, 1).toUpperCase()}
-              </button>
+            <DropdownMenuTrigger
+              className="profile-avatar"
+              aria-label={`Conta de ${session.username}`}
+              title={`Conta de ${session.username}`}
+            >
+              {session.username.slice(0, 1).toUpperCase()}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="account-menu">
               <div className="account-menu-head">
@@ -1328,26 +1279,12 @@ export default function Home() {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main ref={mainRef}>
+        <nav className="main-nav mobile-workspaces" aria-label="Atalhos da biblioteca">
+          {workspaceLinks()}
+        </nav>
+        <main id="workspace-content" ref={mainRef} tabIndex={-1}>
           {section === "library" ? (
             <>
-            <div className="page-heading" data-panel-item>
-              <div>
-                <div className="eyebrow">SEU PONTO DE PARTIDA</div>
-                <h1>
-                  Sua biblioteca<span>.</span>
-                </h1>
-                <p>Todos os seus apps. Um lugar para encontrar tudo.</p>
-              </div>
-              <button
-                className="button primary add-top"
-                disabled={!ready}
-                onClick={() => (editor ? setEditorOpen(true) : openEditor())}
-              >
-                <Plus size={18} />
-                Adicionar app
-              </button>
-            </div>
             {syncError && (
               <div className="error-banner" role="alert">
                 {syncError}
@@ -1356,190 +1293,29 @@ export default function Home() {
                 </button>
               </div>
             )}
-            <div className="workspace-overview" aria-label="Resumo da biblioteca" data-panel-item>
-              <span>
-                <LayoutGrid size={15} />
-                <strong>
-                  <Counter
-                    value={ready ? collection.links.length : null}
-                    id="library-links"
-                  />
-                  <span className="sr-only">
-                    {ready ? collection.links.length : "—"}
-                  </span>
-                </strong>{" "}
-                apps na coleção
-              </span>
-              <span>
-                <Star size={15} />
-                <strong>
-                  <Counter
-                    value={ready ? favorites : null}
-                    id="library-favorites"
-                  />
-                  <span className="sr-only">{ready ? favorites : "—"}</span>
-                </strong>{" "}
-                favoritos
-              </span>
-              <span>
-                <Folder size={15} />
-                <strong>
-                  <Counter
-                    value={ready ? collection.categories.length : null}
-                    id="library-categories"
-                  />
-                  <span className="sr-only">
-                    {ready ? collection.categories.length : "—"}
-                  </span>
-                </strong>{" "}
-                categorias
-              </span>
-              <span className="overview-note"><span /> Organizado por você</span>
-            </div>
-            <section className="capture-box" aria-label="Adicionar por URL" data-panel-item>
-              <div className="capture-symbol" aria-hidden="true">
-                {quickPreview ? (
-                  <SiteFavicon
-                    url={quickPreview.url}
-                    name={quickPreview.name}
-                    size={40}
-                    eager
-                  />
-                ) : (
-                  <Link2 size={23} />
-                )}
-              </div>
-              <div className="capture-content">
-                <label htmlFor="quick-url">Salve seu próximo atalho</label>
-                <span className={quickPreview ? "capture-hint has-preview" : "capture-hint"}>
-                  {quickPreview
-                    ? `${quickPreview.name} · ${quickPreview.host}`
-                    : "Cole um link para adicionar à biblioteca."}
-                </span>
-              </div>
-              <form onSubmit={quickAdd} noValidate className="capture-form">
-                <div className="url-wrap">
-                  {quickPreview ? (
-                    <SiteFavicon
-                      url={quickPreview.url}
-                      name={quickPreview.name}
-                      size={22}
-                      eager
-                    />
-                  ) : (
-                    <Link2 size={16} />
-                  )}
-                  <input
-                    id="quick-url"
-                    ref={quickUrlRef}
-                    type="text"
-                    inputMode="url"
-                    autoComplete="off"
-                    placeholder="Cole a URL do app aqui..."
-                    value={quickUrl}
-                    aria-invalid={!!quickError}
-                    aria-describedby={quickError ? "quick-error" : undefined}
-                    onChange={(event) => {
-                      setQuickUrl(event.target.value);
-                      setQuickError("");
-                    }}
-                  />
-                </div>
-                <button
-                  className="button primary"
-                  disabled={!ready}
-                  type="submit"
-                >
-                  <Plus size={17} />
-                  <span>Adicionar</span>
-                </button>
-              </form>
-              {quickError && (
-                <p
-                  id="quick-error"
-                  className="capture-error field-error"
-                  role="alert"
-                >
-                  {quickError}
-                </p>
-              )}
-            </section>
-            {ready && favorites > 0 && view === "all" && !category && !query && (
-              <section className="favorites-shelf" aria-labelledby="favorites-title" data-panel-item>
-                <div className="shelf-heading"><h2 id="favorites-title"><Star size={17} /> Seus favoritos</h2><button className="text-button" onClick={() => navigate("favorites")}>Ver favoritos <ArrowUpRight size={14} /></button></div>
-                <div className="favorite-shortcuts">
-                  {collection.links.filter((link) => link.favorite).slice(0, 6).map((link) => (
-                    <motion.a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer" className="favorite-shortcut" onClick={() => recordOpen(link)} whileHover={reduceMotion ? undefined : { y: -3 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }}>
-                      <SiteFavicon url={link.url} name={link.name} /><span>{link.name}</span><ArrowUpRight size={14} /><span className="sr-only">Abrir em nova aba</span>
-                    </motion.a>
-                  ))}
-                </div>
-              </section>
-            )}
             <section
               id="collection"
               aria-labelledby="collection-title"
               className="collection-section"
             >
-              <div className="collection-heading" data-panel-item>
+              <div className="library-heading" data-panel-item>
                 <div>
-                  <h2 id="collection-title">
-                    <AnimatedText text={title} />
-                    <span className="count-badge">{visible.length}</span>
-                  </h2>
-                  <p>
-                    {category
-                      ? "Tudo desta categoria, em um só lugar."
-                      : view === "favorites"
-                        ? "Os que você quer sempre por perto."
-                        : view === "recent"
-                          ? "Os apps que você abriu por aqui."
-                          : "Um atalho para tudo o que você usa."}
-                  </p>
+                  <h1 id="collection-title">{title}</h1>
+                  {inPmsc && <p>Apps de serviço</p>}
                 </div>
-                <div className="layout-toggle" aria-label="Visualização">
-                  <button
-                    className={layout === "grid" ? "active" : ""}
-                    aria-label="Visualização em grade"
-                    aria-pressed={layout === "grid"}
-                    title="Grade"
-                    onClick={() => preference("layout", "grid")}
-                  >
-                    <Grid2X2 size={17} />
-                  </button>
-                  <button
-                    className={layout === "list" ? "active" : ""}
-                    aria-label="Visualização em lista"
-                    aria-pressed={layout === "list"}
-                    title="Lista"
-                    onClick={() => preference("layout", "list")}
-                  >
-                    <List size={19} />
-                  </button>
-                </div>
-              </div>
-              <div className="library-actions">
-                <button className="button secondary" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>
-                  <LayoutGrid size={16} />{focusMode ? "Sair do foco" : "Modo foco"}
+                <button className="button primary" disabled={!ready} onClick={() => openEditor()}>
+                  <Plus size={18} aria-hidden="true" />
+                  Adicionar app
                 </button>
-                <button className="button secondary" disabled={!ready || visible.length === 0} onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(linksToMarkdown(visible));
-                    notify(`${visible.length} links copiados em Markdown.`);
-                  } catch {
-                    setNotice({ message: "Não foi possível copiar. Permita acesso à área de transferência e tente novamente.", error: true });
-                  }
-                }}><Copy size={16} />Copiar lista em Markdown</button>
               </div>
-              <div className="collection-tools">
+              <div className="library-toolbar" data-panel-item>
                 <div className="search-field">
                   <Search size={18} />
                   <input
                     id="search"
                     ref={searchRef}
                     aria-label="Buscar apps"
-                    aria-describedby="search-commands"
-                    placeholder="Buscar por nome, link ou categoria..."
+                    placeholder={inPmsc ? "Buscar na PMSC…" : "Buscar apps…"}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                   />
@@ -1559,7 +1335,7 @@ export default function Home() {
                   )}
                 </div>
                 <div className="sort-field">
-                  <label htmlFor="sort">Ordenar por</label>
+                  <label className="sr-only" htmlFor="sort">Ordenar por</label>
                   <select
                     id="sort"
                     value={view === "recent" ? "recent" : sort}
@@ -1577,30 +1353,55 @@ export default function Home() {
                     )}
                   </select>
                 </div>
-              </div>
-              <details className="search-commands" id="search-commands">
-                <summary>Busque do seu jeito</summary>
-                <p>Combine palavras com <code>#design</code> (categoria), <code>@github.com</code> (domínio), <code>is:favorito</code> ou <code>is:nunca</code> (nunca aberto por aqui). Use “Esquecidos primeiro” para reencontrar apps que você deixou de lado.</p>
-              </details>
-              {(category || view !== "all" || query) && (
-                <div className="filter-summary">
-                  <span>
-                    {visible.length}{" "}
-                    {visible.length === 1 ? "app encontrado" : "apps encontrados"}
-                    {query && ` para “${query}”`}
-                  </span>
-                  <button
-                    onClick={() => {
-                      setQuery("");
-                      navigate("all");
-                    }}
-                    className="text-button"
-                  >
-                    Limpar filtros
-                    <X size={13} />
-                  </button>
+                <div className="library-controls">
+                  <div className="layout-toggle" aria-label="Visualização">
+                    <button
+                      className={layout === "grid" ? "active" : ""}
+                      aria-label="Visualização em grade"
+                      aria-pressed={layout === "grid"}
+                      title="Grade"
+                      onClick={() => preference("layout", "grid")}
+                    >
+                      <Grid2X2 size={17} />
+                    </button>
+                    <button
+                      className={layout === "list" ? "active" : ""}
+                      aria-label="Visualização em lista"
+                      aria-pressed={layout === "list"}
+                      title="Lista"
+                      onClick={() => preference("layout", "list")}
+                    >
+                      <List size={19} />
+                    </button>
+                  </div>
+                  {focusMode ? (
+                    <button className="button secondary" onClick={() => setFocusMode(false)}>
+                      Sair do foco
+                    </button>
+                  ) : (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger className="icon-button library-menu" aria-label="Opções da biblioteca" title="Opções da biblioteca">
+                        <MoreHorizontal size={20} />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="app-menu">
+                        <DropdownMenuItem onSelect={() => setFocusMode(true)}>
+                          <LayoutGrid size={16} /> Modo foco
+                        </DropdownMenuItem>
+                        <DropdownMenuItem disabled={!ready || visible.length === 0} onSelect={() => void copyVisibleLinks()}>
+                          <Copy size={16} /> Copiar lista em Markdown
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </div>
-              )}
+              </div>
+              <div aria-live="polite" aria-atomic="true">
+                {ready && query.trim() && (
+                  <p className="library-result-count">
+                    {visible.length} {visible.length === 1 ? "app encontrado" : "apps encontrados"}
+                  </p>
+                )}
+              </div>
               {!ready ? (
                 <div className="empty-state" role="status">
                   <span className="empty-symbol">
@@ -1627,11 +1428,11 @@ export default function Home() {
                         title={`Abrir ${link.name} (${link.category}) em nova aba: ${link.url}`}
                         onClick={() => recordOpen(link)}
                       >
-                        <SiteFavicon key={link.url} url={link.url} name={link.name} size={22} />
+                        <SiteFavicon key={link.url} url={link.url} name={link.name} />
                         <span className="card-text">
                           <span className="card-name">
                             <span
-                              className={`category-dot ${link.category === UNCATEGORIZED ? "gray" : categoryColors[Math.max(0, collection.categories.indexOf(link.category)) % categoryColors.length]}`}
+                              className={`category-dot ${link.category === UNCATEGORIZED ? "gray" : link.category === PMSC ? "cyan" : categoryColors[Math.max(0, collection.categories.indexOf(link.category)) % categoryColors.length]}`}
                               aria-hidden="true"
                             />
                             <span className="card-label">{link.name}</span>
@@ -1733,15 +1534,6 @@ export default function Home() {
                     </motion.article>
                   ))}
                   </AnimatePresence>
-                  {layout === "grid" && view === "all" && !query && (
-                    <button className="add-card" onClick={() => openEditor()}>
-                      <span>
-                        <Plus size={21} />
-                      </span>
-                      <strong>Adicionar app</strong>
-                      <small>Seu próximo atalho</small>
-                    </button>
-                  )}
                 </div>
               ) : (
                 <div className="empty-state">
@@ -1752,6 +1544,8 @@ export default function Home() {
                       <Star size={26} />
                     ) : view === "recent" ? (
                       <Clock3 size={26} />
+                    ) : inPmsc ? (
+                      <ShieldCheck size={26} />
                     ) : (
                       <LayoutGrid size={26} />
                     )}
@@ -1762,23 +1556,29 @@ export default function Home() {
                       : view === "favorites"
                         ? "Seus favoritos ficam aqui"
                         : view === "recent"
-                          ? "Seu próximo clique começa aqui"
-                          : "Espaço para seus próximos apps"}
+                          ? "Nenhum app recente"
+                          : inPmsc
+                            ? "Nenhum app na PMSC"
+                            : "Nenhum app aqui"}
                   </h3>
                   <p>
                     {query
                       ? "Tente outro nome, domínio ou categoria."
                       : view === "favorites"
-                        ? "Toque na estrela de um app para deixá-lo sempre à mão."
+                        ? "Abra as opções de um app e escolha Favoritar."
                         : view === "recent"
                           ? "Abra um app da sua biblioteca para vê-lo nesta lista."
-                          : "Cole uma URL acima ou adicione seu primeiro app."}
+                          : inPmsc
+                            ? "Adicione um link de serviço ou escolha PMSC ao editar um app da biblioteca."
+                            : "Adicione um app para começar."}
                   </p>
                   <button
                     className="button secondary"
                     onClick={() => {
-                      if (query) setQuery("");
-                      else if (view !== "all") navigate("all");
+                      if (query) {
+                        setQuery("");
+                        searchRef.current?.focus();
+                      } else if (view !== "all") navigate("all");
                       else openEditor();
                     }}
                   >
@@ -1790,8 +1590,8 @@ export default function Home() {
                   </button>
                 </div>
               )}
-              {ready &&
-                collection.links.some((link) =>
+              {ready && inAllApps && !query &&
+                visible.some((link) =>
                   link.id.startsWith("starter-"),
                 ) && (
                   <div className="starter-note">
@@ -1802,17 +1602,11 @@ export default function Home() {
                     </p>
                   </div>
                 )}
+              <details className="search-commands">
+                <summary>Atalhos de busca</summary>
+                <p>Combine palavras com <code>#design</code> (categoria), <code>@github.com</code> (domínio), <code>is:favorito</code> ou <code>is:nunca</code> (nunca aberto por aqui).</p>
+              </details>
             </section>
-            <footer className="page-footer">
-              <span>
-                <ShieldCheck size={14} />
-                Sua coleção é salva automaticamente neste navegador.
-              </span>
-              <button className="text-button" onClick={() => setBackupOpen(true)}>
-                Fazer backup
-                <ArrowUpRight size={14} />
-              </button>
-            </footer>
             </>
           ) : (
             <VaultView section={section} />
@@ -1830,7 +1624,7 @@ export default function Home() {
       </Modal>
       <Modal
         open={editorOpen}
-        onOpenChange={setEditorOpen}
+        onOpenChange={(open) => { if (!open) closeEditor(true); }}
         title={editor?.link ? "Editar app" : "Adicionar app"}
         description="Um link, um nome e um lugar na sua coleção."
       >
@@ -1863,18 +1657,6 @@ export default function Home() {
                   setEditor({ ...editor, url: event.target.value });
                   setFieldError(null);
                 }}
-                onBlur={() => {
-                  if (!editor.name) {
-                    try {
-                      setEditor({
-                        ...editor,
-                        name: suggestedName(normalizeUrl(editor.url)),
-                      });
-                    } catch {
-                      /* Keep invalid input for correction. */
-                    }
-                  }
-                }}
                 aria-invalid={fieldError?.field === "url"}
                 aria-describedby={
                   fieldError?.field === "url" ? "link-url-error" : "url-help"
@@ -1905,7 +1687,7 @@ export default function Home() {
               <label htmlFor="link-name">Nome do app</label>
               <input
                 id="link-name"
-                placeholder="Como você chama este app?"
+                placeholder={editor.link ? "Como você chama este app?" : editorPreview?.name ?? "Sugestão pelo endereço"}
                 maxLength={80}
                 value={editor.name}
                 onChange={(event) => {
@@ -1933,6 +1715,7 @@ export default function Home() {
                 }
               >
                 <option>{UNCATEGORIZED}</option>
+                <option>{PMSC}</option>
                 {collection.categories.map((name) => (
                   <option key={name}>{name}</option>
                 ))}
@@ -1953,10 +1736,7 @@ export default function Home() {
               <button
                 type="button"
                 className="button secondary"
-                onClick={() => {
-                  setEditorOpen(false);
-                  setEditor(null);
-                }}
+                onClick={() => closeEditor(false)}
               >
                 Cancelar
               </button>

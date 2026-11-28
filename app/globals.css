@@ -2151,24 +2151,113 @@ h2 { font-size: 21px; letter-spacing: -0.5px; }
   .tab-char { transform: none !important; opacity: 1 !important; }
 }
 
-/* Library tools share the existing controls and responsive shell. */
-.library-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.library-actions .button { font-size: 12px; }
-.library-actions [aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
-.search-commands { margin: -4px 0 20px; color: var(--muted-foreground); font-size: 12px; }
+/* Library workspace */
+.mobile-workspaces { display: none; }
+.collection-section { min-width: 0; }
+.library-heading,
+.library-toolbar,
+.library-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.library-heading {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.library-heading h1 {
+  color: var(--foreground);
+  font: 650 clamp(26px, 2.7vw, 38px)/1.12 var(--font-display);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.library-heading p {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.library-heading .button { flex-shrink: 0; }
+.library-toolbar {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.library-toolbar .search-field {
+  flex: 1 1 240px;
+  width: auto;
+  min-width: 0;
+}
+.library-toolbar .search-field input { min-width: 0; font-size: 14px; }
+.library-toolbar .search-field input::placeholder { color: var(--muted-foreground); }
+.library-toolbar .search-field:focus-within {
+  outline-color: var(--focus-ring);
+  outline-offset: 2px;
+}
+.library-toolbar .search-field kbd { flex-shrink: 0; }
+.library-controls { gap: 8px; }
+.library-controls .layout-toggle { padding: 0; }
+.library-controls .layout-toggle button,
+.library-controls .library-menu,
+.library-toolbar .sort-field select {
+  min-height: 44px;
+}
+.library-controls .layout-toggle button { min-width: 44px; }
+.library-controls .library-menu,
+.library-toolbar .sort-field select {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--foreground);
+}
+.library-controls .library-menu { width: 44px; }
+.library-controls .library-menu:hover,
+.library-toolbar .sort-field select:hover:not(:disabled) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+.library-toolbar .sort-field select { padding: 0 8px; font-size: 13px; }
+.library-toolbar .sort-field select:disabled { color: var(--muted-foreground); }
+.library-result-count {
+  margin-bottom: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.search-commands { margin-top: 12px; color: var(--muted-foreground); font-size: 12px; }
 .search-commands summary { cursor: pointer; width: fit-content; padding: 7px 0; }
 .search-commands summary:hover { color: var(--primary); }
 .search-commands summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
 .search-commands p { max-width: 720px; line-height: 1.8; padding: 8px 0; }
 .search-commands code { color: var(--primary); font-size: 11px; }
 .clean-link { margin-top: 6px; min-height: 36px; }
-.focus-mode .sidebar, .focus-mode .topbar, .focus-mode .workspace-overview,
-.focus-mode .capture-box, .focus-mode .favorites-shelf { display: none; }
+.focus-mode .sidebar, .focus-mode .topbar, .focus-mode .mobile-workspaces { display: none; }
 .focus-mode .main-shell { margin-left: 0; }
 .focus-mode main { max-width: 1100px; }
+@media (max-width: 800px) {
+  .main-nav.mobile-workspaces {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    max-width: 520px;
+    margin: 12px 20px 0;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--shelf);
+  }
+  .mobile-workspaces button { gap: 8px; padding: 8px; color: var(--foreground); }
+  .mobile-workspaces button > svg { flex-shrink: 0; }
+  .mobile-workspaces button.selected { box-shadow: inset 0 0 0 1px var(--primary); }
+  .focus-mode .main-nav.mobile-workspaces { display: none; }
+}
 @media (max-width: 560px) {
-  .library-actions { gap: 8px; }
-  .library-actions .button { padding: 9px 12px; font-size: 11px; }
+  .library-heading { margin-bottom: 16px; }
+  .library-heading .button { padding-inline: 10px; }
+  .library-toolbar { gap: 8px; padding-bottom: 12px; }
+  .library-toolbar .search-field { flex-basis: 100%; }
+  .library-controls { margin-left: auto; flex-wrap: wrap; }
+  .library-toolbar .search-field kbd { display: none; }
 }
 
 
@@ -2898,10 +2987,10 @@ progress {
   }
 }
 
-/* Dense library: small tiles, many more apps per screen (≈70% smaller) */
+/* App shortcuts */
 .app-grid {
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 192px), 1fr));
+  gap: 10px;
 }
 .app-card {
   display: flex;
@@ -2916,10 +3005,10 @@ progress {
 .card-link {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
   flex: 1;
   min-width: 0;
-  padding: 10px 32px 10px 9px;
+  padding: 10px 40px 10px 10px;
 }
 .card-link:after {
   border-radius: 10px;
@@ -2935,7 +3024,7 @@ progress {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.1px;
   color: #e9edf4;
@@ -2948,6 +3037,7 @@ progress {
   height: 6px;
   flex-shrink: 0;
 }
+.category-dot.cyan { background: var(--highlight); }
 .card-label {
   min-width: 0;
   overflow: hidden;
@@ -2956,7 +3046,7 @@ progress {
 }
 .card-domain {
   display: none;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted-foreground);
   overflow: hidden;
   white-space: nowrap;
@@ -2971,8 +3061,8 @@ progress {
   fill: #fbbf2433;
 }
 .app-card .favicon {
-  width: 25px;
-  height: 25px;
+  width: 32px;
+  height: 32px;
   border-radius: 7px;
 }
 .card-actions {
@@ -2984,8 +3074,8 @@ progress {
   z-index: 3;
 }
 .card-actions .icon-button {
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 34px;
   color: #8b98ab;
 }
 .app-card:hover .card-actions .icon-button,
@@ -3027,12 +3117,9 @@ progress {
 
 /* Touch keeps a 44px target without losing the dense look */
 @media (pointer: coarse) {
-  .card-link {
-    min-height: 48px;
-  }
-  .add-card {
-    min-height: 48px;
-  }
+  .card-link { min-height: 48px; }
+  .card-actions .icon-button { width: 44px; height: 44px; }
+  .app-card .card-link { padding-right: 48px; }
 }
 
 /* List mode keeps a second line with the domain */
@@ -3043,47 +3130,20 @@ progress {
   min-height: 0;
 }
 .list-view .card-link {
-  padding: 10px 34px 10px 10px;
-}
-.list-view .card-name {
-  font-size: 13px;
-}
-.list-view .card-domain {
-  font-size: 10.5px;
-}
-
-@media (max-width: 800px) {
-  .app-grid {
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-    gap: 8px;
-  }
+  min-height: 56px;
 }
 
 @media (max-width: 480px) {
-  .app-grid {
-    grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
-    gap: 8px;
-  }
-  .app-card {
-    display: flex;
-  }
-  .card-link {
-    grid-column: auto;
-    grid-row: auto;
-    padding: 9px 30px 9px 8px;
-  }
-  .card-actions {
-    grid-column: auto;
-    grid-row: auto;
-  }
-  .card-name {
-    font-size: 11.5px;
-  }
+  .app-grid { grid-template-columns: 1fr; }
+  .card-domain { display: block; }
 }
 
 /* Vault → one-click login on the tile */
 .app-card.has-login .card-link {
-  padding-right: 54px;
+  padding-right: 76px;
+}
+@media (pointer: coarse) {
+  .app-card.has-login .card-link { padding-right: 94px; }
 }
 /* With a credential the star badge gives its place to the key button; the
    favorite state stays visible in the menu and in the sidebar count. */

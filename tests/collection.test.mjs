@@ -121,6 +121,23 @@ test("validateBackup preserves category assignments after trimming whitespace", 
   }).length, 1);
 });
 
+test("PMSC keeps its own filter and accepts existing category spelling in backups", () => {
+  const saved = validateBackup({
+    version: 1,
+    categories: ["Design", "Pmsc"],
+    links: [
+      link({ id: "work", category: "Pmsc" }),
+      link({ id: "another", category: "PMSC", url: "https://example.com/" }),
+      link({ id: "personal", category: "Design", url: "https://figma.com/" }),
+    ],
+  });
+  assert.deepEqual(saved.categories, ["Design"]);
+  const restored = validateBackup(JSON.parse(JSON.stringify(saved)));
+  const options = { query: "", view: "all", category: "PMSC", sort: "newest" };
+  assert.deepEqual(filterLinks(restored.links, options).map(({ id }) => id), ["work", "another"]);
+  assert.equal(filterLinks(restored.links, { ...options, category: "" }).length, 3);
+});
+
 test("initialCollection ships an editable starter selection", () => {
   const starter = initialCollection();
   assert.equal(starter.version, 1);

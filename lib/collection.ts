@@ -5,6 +5,11 @@ export function cacheKey(userId: string): string {
   return `${CACHE_PREFIX}${userId}`;
 }
 export const UNCATEGORIZED = "Sem categoria";
+export const PMSC = "PMSC";
+
+export function isPmscCategory(name: string): boolean {
+  return name.trim().toUpperCase() === PMSC;
+}
 
 export type AppLink = {
   id: string;
@@ -102,7 +107,7 @@ export function validateBackup(raw: unknown): Collection {
         return category.trim();
       }),
     ),
-  ];
+  ].filter((category) => !isPmscCategory(category));
 
   const links = data.links.map((link) => {
     if (
@@ -128,7 +133,9 @@ export function validateBackup(raw: unknown): Collection {
       id: link.id,
       name: link.name.trim(),
       url: normalizeUrl(link.url),
-      category: categories.includes(category) ? category : UNCATEGORIZED,
+      category: isPmscCategory(category)
+        ? PMSC
+        : categories.includes(category) ? category : UNCATEGORIZED,
       favorite: link.favorite,
       createdAt: link.createdAt,
       lastOpened: link.lastOpened,
