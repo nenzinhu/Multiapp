@@ -6,9 +6,20 @@ export function cacheKey(userId: string): string {
 }
 export const UNCATEGORIZED = "Sem categoria";
 export const PMSC = "PMSC";
+/** Special private area: hidden from every list until explicitly enabled. */
+export const HIDDEN = "Oculto";
 
 export function isPmscCategory(name: string): boolean {
   return name.trim().toUpperCase() === PMSC;
+}
+
+export function isHiddenCategory(name: string): boolean {
+  const normalized = name
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR");
+  return ["oculto", "oculta", "hidden", "adulto", "adultos", "+18", "18+"].includes(normalized);
 }
 
 export type AppLink = {
@@ -34,6 +45,8 @@ export type FilterOptions = {
   view: CollectionView;
   category: string;
   sort: string;
+  /** Defaults to false: hidden-area links never leak into search/favorites/recent. */
+  showHidden?: boolean;
 };
 
 const MAX_LINKS = 2000;
@@ -107,7 +120,7 @@ export function validateBackup(raw: unknown): Collection {
         return category.trim();
       }),
     ),
-  ].filter((category) => !isPmscCategory(category));
+  ].filter((category) => !isPmscCategory(category) && !isHiddenCategory(category));
 
   const links = data.links.map((link) => {
     if (
@@ -135,7 +148,9 @@ export function validateBackup(raw: unknown): Collection {
       url: normalizeUrl(link.url),
       category: isPmscCategory(category)
         ? PMSC
-        : categories.includes(category) ? category : UNCATEGORIZED,
+        : isHiddenCategory(category)
+          ? HIDDEN
+          : categories.includes(category) ? category : UNCATEGORIZED,
       favorite: link.favorite,
       createdAt: link.createdAt,
       lastOpened: link.lastOpened,
@@ -192,7 +207,8 @@ export function filterLinks(
   return links
     .filter(
       (link) =>
-        (!options.category || link.category === options.category) &&
+        (options.showHidden || !isHiddenCategory(link.category)) &&
+        (!options.category || link.category === options.category || (isHiddenCategory(options.category) && isHiddenCategory(link.category))) &&
         (options.view !== "favorites" || link.favorite) &&
         (options.view !== "recent" || link.lastOpened > 0) &&
         terms.every((term) => {
@@ -222,6 +238,9 @@ export function filterLinks(
 /** Editable starter selection shown on a first visit. */
 export function initialCollection(): Collection {
   const categories = [
+    "Serviço",
+    "Relatos",
+    "Ferramentas",
     "Produtividade",
     "Design",
     "Inteligência artificial",

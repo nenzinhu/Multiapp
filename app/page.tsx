@@ -18,6 +18,8 @@ import {
   ChevronRight,
   Clock3,
   Copy,
+  Eye,
+  EyeOff,
   Folder,
   Grid2X2,
   KeyRound,
@@ -81,6 +83,8 @@ import {
   cleanTrackingUrl,
   linksToMarkdown,
   initialCollection,
+  HIDDEN,
+  isHiddenCategory,
   isPmscCategory,
   mergeBackup,
   normalizeUrl,
@@ -165,6 +169,8 @@ export default function Home() {
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
   const [focusMode, setFocusMode] = useState(false);
+  // Hidden area: off on every load, only appears when explicitly enabled.
+  const [showHidden, setShowHidden] = useState(false);
   const [sort, setSort] = useState("newest");
   const [layout, setLayout] = useState("grid");
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -694,7 +700,7 @@ export default function Home() {
   function navigate(nextView: View, nextCategory = "") {
     setView(nextView);
     setCategory(nextCategory);
-    if (nextCategory === PMSC || category === PMSC) setQuery("");
+    if (nextCategory === PMSC || category === PMSC || nextCategory === HIDDEN || category === HIDDEN) setQuery("");
     setSection("library");
     setMobileOpen(false);
   }
@@ -790,7 +796,7 @@ export default function Home() {
         name,
         url,
         category:
-          editor.category === PMSC || current.categories.includes(editor.category)
+          editor.category === PMSC || editor.category === HIDDEN || current.categories.includes(editor.category)
             ? editor.category
             : UNCATEGORIZED,
         favorite: editor.favorite,
@@ -865,7 +871,7 @@ export default function Home() {
                 : [
                     {
                       ...removed,
-                      category: removed.category === PMSC || current.categories.includes(removed.category)
+                      category: removed.category === PMSC || removed.category === HIDDEN || current.categories.includes(removed.category)
                         ? removed.category
                         : UNCATEGORIZED,
                     },
@@ -901,6 +907,7 @@ export default function Home() {
     }
     if (
       isPmscCategory(name) ||
+      isHiddenCategory(name) ||
       name.toLocaleLowerCase("pt-BR") ===
         UNCATEGORIZED.toLocaleLowerCase("pt-BR") ||
       collection.categories.some(
@@ -1013,12 +1020,22 @@ export default function Home() {
     }
   }
   const visible = useMemo(
-    () => filterLinks(collection.links, { query, view, category, sort }),
-    [collection, query, view, category, sort],
+    () => filterLinks(collection.links, { query, view, category, sort, showHidden }),
+    [collection, query, view, category, sort, showHidden],
   );
-  const favorites = collection.links.filter((link) => link.favorite).length;
+  const publicLinks = collection.links.filter(
+    (link) => showHidden || !isHiddenCategory(link.category),
+  );
+  const favorites = publicLinks.filter((link) => link.favorite).length;
+  const hiddenCount = collection.links.filter((link) => isHiddenCategory(link.category)).length;
+  const pinnedFavorites = publicLinks.filter((link) => link.favorite).slice(0, 8);
+  const recentLinks = [...publicLinks]
+    .filter((link) => link.lastOpened > 0)
+    .sort((a, b) => b.lastOpened - a.lastOpened)
+    .slice(0, 8);
   const pmscCount = collection.links.filter((link) => link.category === PMSC).length;
   const inPmsc = section === "library" && category === PMSC;
+  const inHidden = section === "library" && category === HIDDEN;
   const inAllApps = section === "library" && view === "all" && !category;
   const title =
     category ||
@@ -1046,6 +1063,63 @@ export default function Home() {
       return null;
     }
   }, [editor]);
+  function toggleHidden() {
+    const next = !showHidden;
+    setShowHidden(next);
+    if (!next && category === HIDDEN) navigate("all");
+    notify(next ? "Área oculta visível nesta sessão." : "Área oculta escondida.");
+  }
+  function quickTabs() {
+    const tabs: Array<{ label: string; count: number; active: boolean; go: () => void }> = [
+      { label: "Todos", count: publicLinks.length, active: inAllApps, go: () => navigate("all") },
+      { label: "⭐ Favoritos", count: favorites, active: section === "library" && view === "favorites" && !category, go: () => navigate("favorites") },
+      { label: "Recentes", count: recentLinks.length, active: section === "library" && view === "recent" && !category, go: () => navigate("recent") },
+      { label: "PMSC", count: pmscCount, active: inPmsc, go: () => navigate("all", PMSC) },
+      ...collection.categories
+        .filter((name) => showHidden || !isHiddenCategory(name))
+        .map((name) => ({
+          label: name,
+          count: collection.links.filter((link) => link.category === name).length,
+          active: section === "library" && category === name,
+          go: () => navigate("all", name),
+        })),
+      ...(showHidden
+        ? [{ label: "Oculto", count: hiddenCount, active: inHidden, go: () => navigate("all", HIDDEN) }]
+        : []),
+    ];
+    return (
+      <nav className="quick-tabs" aria-label="Abas da biblioteca" role="tablist">
+        {tabs.map((tab) => (
+          <button key={tab.label} role="tab" aria-selected={tab.active} className={tab.active ? "selected" : ""} onClick={tab.go}>
+            {tab.label} <small>{tab.count}</small>
+          </button>
+        ))}
+      </nav>
+    );
+  }
+  function quickAccess() {
+    if (!inAllApps || query.trim() || (!pinnedFavorites.length && !recentLinks.length)) return null;
+    const strip = (label: string, links: AppLink[]) =>
+      links.length ? (
+        <div className="quick-access-row" key={label}>
+          <h2>{label}</h2>
+          <div className="quick-access-cards">
+            {links.map((link) => (
+              <a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer" onClick={() => recordOpen(link)}>
+                <SiteFavicon key={link.url} url={link.url} name={link.name} />
+                <span>{link.name}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      ) : null;
+    return (
+      <div className="quick-access">
+        {strip("⭐ Favoritos", pinnedFavorites)}
+        {strip("Recentes", recentLinks)}
+      </div>
+    );
+  }
   function workspaceLinks() {
     return (
       <>
@@ -1056,7 +1130,7 @@ export default function Home() {
         >
           <LayoutGrid size={18} aria-hidden="true" />
           <span className="nav-label">Todos os apps</span>
-          <small aria-hidden="true">{collection.links.length}</small>
+          <small aria-hidden="true">{publicLinks.length}</small>
         </button>
         <button
           className={inPmsc ? "selected" : ""}
@@ -1155,7 +1229,7 @@ export default function Home() {
           </button>
         </div>
         <nav aria-label="Categorias" className="category-nav">
-          {collection.categories.map((name, index) => (
+          {collection.categories.filter((name) => showHidden || !isHiddenCategory(name)).map((name, index) => (
             <button
               key={name}
               className={section === "library" && category === name ? "selected" : ""}
@@ -1298,6 +1372,7 @@ export default function Home() {
               aria-labelledby="collection-title"
               className="collection-section"
             >
+              {quickTabs()}
               <div className="library-heading" data-panel-item>
                 <div>
                   <h1 id="collection-title">{title}</h1>
@@ -1315,7 +1390,7 @@ export default function Home() {
                     id="search"
                     ref={searchRef}
                     aria-label="Buscar apps"
-                    placeholder={inPmsc ? "Buscar na PMSC…" : "Buscar apps…"}
+                    placeholder={inPmsc ? "Buscar na PMSC…" : inHidden ? "Buscar na área oculta…" : "Buscar apps… (2 letras já acha)"}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                   />
@@ -1354,6 +1429,15 @@ export default function Home() {
                   </select>
                 </div>
                 <div className="library-controls">
+                  <button
+                    className={`icon-button hidden-toggle ${showHidden ? "active" : ""}`}
+                    aria-pressed={showHidden}
+                    aria-label={showHidden ? "Esconder área oculta" : "Mostrar área oculta"}
+                    title={showHidden ? "Esconder área oculta" : "Mostrar área oculta"}
+                    onClick={toggleHidden}
+                  >
+                    {showHidden ? <Eye size={18} /> : <EyeOff size={18} />}
+                  </button>
                   <div className="layout-toggle" aria-label="Visualização">
                     <button
                       className={layout === "grid" ? "active" : ""}
@@ -1395,6 +1479,7 @@ export default function Home() {
                   )}
                 </div>
               </div>
+              {quickAccess()}
               <div aria-live="polite" aria-atomic="true">
                 {ready && query.trim() && (
                   <p className="library-result-count">
@@ -1716,7 +1801,8 @@ export default function Home() {
               >
                 <option>{UNCATEGORIZED}</option>
                 <option>{PMSC}</option>
-                {collection.categories.map((name) => (
+                <option value={HIDDEN}>Oculto (hidden)</option>
+                {collection.categories.filter((name) => !isHiddenCategory(name)).map((name) => (
                   <option key={name}>{name}</option>
                 ))}
               </select>

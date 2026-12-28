@@ -3500,3 +3500,28 @@ progress {
   color: #67e8f9;
 }
 
+
+/* Biblioteca rápida: abas, acesso rápido e cards grandes */
+.quick-tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.quick-tabs::-webkit-scrollbar{display:none}
+.quick-tabs button{flex:0 0 auto;min-height:44px;padding:0 16px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:inherit;font-weight:600;cursor:pointer}
+.quick-tabs button small{opacity:.65;margin-left:4px}
+.quick-tabs button.selected{background:var(--primary,#16735f);border-color:transparent;color:#fff}
+.quick-tabs button.selected small{opacity:.85}
+.library-toolbar{position:sticky;top:8px;z-index:6}
+.search-field{height:54px;border-radius:14px}
+.search-field input{font-size:16px}
+.quick-access{display:grid;gap:14px;margin:6px 0 18px}
+.quick-access-row h2{font-size:14px;margin:0 0 8px;letter-spacing:.02em}
+.quick-access-cards{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.quick-access-cards::-webkit-scrollbar{display:none}
+.quick-access-cards a{flex:0 0 auto;display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 16px 10px 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:inherit;text-decoration:none;font-weight:600}
+.quick-access-cards a:hover{border-color:var(--primary,#16735f)}
+.app-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.app-card{min-height:150px}
+.hidden-toggle.active{color:var(--primary,#16735f)}
+@media (max-width:800px){
+  .app-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .app-card{min-height:120px;padding:14px}
+  .library-toolbar{top:4px}
+}

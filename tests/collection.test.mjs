@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  HIDDEN,
   UNCATEGORIZED,
   filterLinks,
   initialCollection,
@@ -168,4 +169,24 @@ test("Markdown export escapes labels and keeps links on one line", async () => {
   const { linksToMarkdown }=await import('../lib/collection.ts');
   assert.equal(linksToMarkdown([link({name:'[Meu] app\nlegal',url:'https://example.com/a(b)'})]),'- [\\[Meu\\] app legal](<https://example.com/a(b)>)');
   assert.equal(linksToMarkdown([]),'');
+});
+
+test("hidden area is excluded by default and only appears when enabled", () => {
+  const links = [
+    link({ id: "a", name: "Normal", url: "https://example.com/", favorite: true, lastOpened: 2 }),
+    link({ id: "b", name: "Privado", url: "https://example.org/", category: "Adulto", favorite: true, lastOpened: 3 }),
+  ];
+  for (const view of ["all", "favorites", "recent"]) {
+    assert.deepEqual(
+      filterLinks(links, { query: "privado", view, category: "", sort: "newest" }).map((l) => l.id),
+      [],
+    );
+  }
+  assert.deepEqual(
+    filterLinks(links, { query: "", view: "all", category: HIDDEN, sort: "newest", showHidden: true }).map((l) => l.id),
+    ["b"],
+  );
+  const saved = validateBackup({ version: 1, categories: ["Adulto"], links });
+  assert.deepEqual(saved.categories, []);
+  assert.equal(saved.links[1].category, HIDDEN);
 });
