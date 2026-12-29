@@ -235,6 +235,28 @@ export function filterLinks(
     );
 }
 
+/** Sites de serviço PMSC/PMRv gravados na aba PMSC. */
+export const PMSC_SITES: Array<{ id: string; name: string; url: string }> = [
+  { id: "pmsc-portal-pmrv", name: "Portal PMRv", url: "https://portal.pmrv.sc.gov.br/portal/" },
+  { id: "pmsc-intranet", name: "Intranet PMSC", url: "https://intranet.pm.sc.gov.br/intranet/" },
+  { id: "pmsc-livro-de-partes", name: "Livro de Partes", url: "https://intranet.pm.sc.gov.br/livrodepartes/livro/admin" },
+  { id: "pmsc-sso-policial", name: "SSO Policial", url: "https://ssopolicial.pm.sc.gov.br/" },
+  { id: "pmsc-sade", name: "SADE", url: "https://sade.pm.sc.gov.br/" },
+];
+
+/** Adds missing PMSC service sites once, deduped by URL and name. */
+export function ensurePmscLinks(collection: Collection, now = Date.now()): Collection {
+  const urls = new Set(collection.links.map((l) => normalizeUrl(l.url)));
+  const names = new Set(collection.links.map((l) => fold(l.name.trim())));
+  const added = PMSC_SITES.filter(
+    (site) => !urls.has(normalizeUrl(site.url)) && !names.has(fold(site.name)),
+  ).map((site, i) => ({
+    id: site.id, name: site.name, url: site.url, category: PMSC,
+    favorite: false, createdAt: now + i, lastOpened: 0,
+  }));
+  return added.length ? { ...collection, links: [...collection.links, ...added] } : collection;
+}
+
 /** Editable starter selection shown on a first visit. */
 export function initialCollection(): Collection {
   const categories = [

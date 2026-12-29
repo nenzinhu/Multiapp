@@ -82,6 +82,7 @@ import {
   filterLinks,
   cleanTrackingUrl,
   linksToMarkdown,
+  ensurePmscLinks,
   initialCollection,
   HIDDEN,
   isHiddenCategory,
@@ -537,7 +538,9 @@ export default function Home() {
       }
       revisionRef.current = remote.revision;
       savedRef.current = JSON.stringify(remote.collection);
-      applyCollection(remote.collection);
+      const withPmsc = ensurePmscLinks(remote.collection);
+      applyCollection(withPmsc);
+      if (withPmsc !== remote.collection) queueSave(withPmsc);
       setReady(true);
       setSyncState("synced");
       if (migrated > 0)
@@ -571,7 +574,9 @@ export default function Home() {
       if (remote.revision > revisionRef.current) {
         revisionRef.current = remote.revision;
         savedRef.current = JSON.stringify(remote.collection);
-        applyCollection(remote.collection);
+        const withPmsc = ensurePmscLinks(remote.collection);
+        applyCollection(withPmsc);
+        if (withPmsc !== remote.collection) queueSave(withPmsc);
         setSyncState("synced");
         setSyncError("");
         notify("Coleção atualizada a partir de outro aparelho.");

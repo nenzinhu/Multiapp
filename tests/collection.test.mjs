@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   HIDDEN,
   UNCATEGORIZED,
+  ensurePmscLinks,
   filterLinks,
   initialCollection,
   mergeBackup,
@@ -189,4 +190,11 @@ test("hidden area is excluded by default and only appears when enabled", () => {
   const saved = validateBackup({ version: 1, categories: ["Adulto"], links });
   assert.deepEqual(saved.categories, []);
   assert.equal(saved.links[1].category, HIDDEN);
+});
+
+test("ensurePmscLinks adds PMSC sites once without duplicating", () => {
+  const base = { version: 1, categories: [], links: [link({ id: "a", name: "Conecta", url: "https://conecta.example/", category: "PMSC" })] };
+  const once = ensurePmscLinks(base, 1000);
+  assert.equal(once.links.filter((l) => l.category === "PMSC").length, 6);
+  assert.equal(ensurePmscLinks(once, 2000), once);
 });
