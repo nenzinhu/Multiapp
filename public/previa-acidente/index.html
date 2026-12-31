@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Prévia de Acidente — PMRv</title>
+<meta name="description" content="Questionário rápido da prévia de sinistro (Novo BOAT): protocolo SADE, rodovia/km, horários automáticos, contadores e resumo pronto para copiar.">
+<style>
+:root{--bg:#0d1526;--card:#16223c;--card2:#1c2c4e;--txt:#eef2fa;--mut:#93a5c4;--acc:#f5b301;--acc2:#1f9d63;--line:#2a3c63;--rad:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px 12px 90px;max-width:720px;margin:0 auto}
+h1{font-size:1.35rem;display:flex;gap:8px;align-items:center}
+h1 .tag{background:var(--acc);color:#141414;font-size:.68rem;font-weight:800;padding:3px 8px;border-radius:99px}
+.sub{color:var(--mut);font-size:.86rem;margin:4px 0 14px}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:16px;margin-bottom:14px}
+section.card h2{font-size:1rem;margin-bottom:10px;color:var(--acc)}
+label{display:block;font-size:.78rem;font-weight:700;color:var(--mut);margin:12px 0 5px;text-transform:uppercase;letter-spacing:.4px}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px;font-size:1rem;font-family:inherit}
+textarea{min-height:64px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chips button{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:99px;padding:8px 13px;font-size:.86rem;cursor:pointer;font-weight:600}
+.chips button.on{background:var(--acc);color:#141414;border-color:var(--acc);font-weight:800}
+.sade{display:inline-block;background:#7a1f1f;color:#ffd9d9;border:1px solid #b03a3a;border-radius:8px;padding:5px 12px;font-weight:800;font-size:.82rem;letter-spacing:.5px}
+.ctr{display:flex;align-items:center;justify-content:space-between;background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:8px 10px;margin-top:8px}
+.ctr span{font-size:.92rem;font-weight:600}
+.ctr .n{font-size:1.25rem;font-weight:800;min-width:34px;text-align:center}
+.ctr button{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:1.25rem;cursor:pointer}
+.btn{display:inline-flex;align-items:center;gap:7px;background:var(--acc);color:#141414;border:none;border-radius:11px;padding:12px 18px;font-size:.95rem;font-weight:800;cursor:pointer}
+.btn.green{background:var(--acc2);color:#fff}
+.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#resumo{white-space:pre-wrap;background:#0a1120;border:1px solid var(--line);border-radius:11px;padding:14px;font-size:.94rem;line-height:1.55}
+#falta{color:#ffb3ab;font-size:.86rem;margin-top:8px;white-space:pre-wrap}
+.ok{color:#7be2ae!important}
+.hint{font-size:.8rem;color:var(--mut);margin-top:6px}
+.hist .hrow{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center;font-size:.86rem}
+.hist button{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:.8rem}
+.saved{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--acc2);color:#fff;padding:9px 18px;border-radius:99px;font-size:.84rem;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.saved.show{opacity:1}
+footer{color:var(--mut);font-size:.78rem;text-align:center;margin-top:20px;line-height:1.5}
+</style>
+</head>
+<body>
+<h1>📋 Prévia de Acidente <span class="tag">PMRv</span></h1>
+<p class="sub">Questionário rápido da prévia (Novo BOAT). Comunicação = fato +15 min · Atendimento = fato +25 min. Resumo pronto para conferir e copiar.</p>
+
+<section class="card">
+  <h2>Origem e protocolo</h2>
+  <span class="sade">ORIGEM: SADE</span>
+  <label>Protocolo da ocorrência</label>
+  <input id="protocolo" inputmode="numeric" placeholder="Ex.: 11726808">
+</section>
+
+<section class="card">
+  <h2>Local</h2>
+  <label>Rodovia</label>
+  <div class="chips" id="rodChips"></div>
+  <input id="rodOutra" placeholder="Outra rodovia (sigla)" style="margin-top:8px" hidden>
+  <div class="row">
+    <div><label>Km</label><input id="km" inputmode="decimal" placeholder="Ex.: 3,600"></div>
+    <div><label>Município (sugerido — confira)</label><input id="municipio" placeholder="Município"></div>
+  </div>
+  <label>Ponto de referência</label>
+  <input id="referencia" placeholder="Opcional">
+</section>
+
+<section class="card">
+  <h2>Horários</h2>
+  <div class="row">
+    <div><label>Data do fato</label><input type="date" id="data"></div>
+    <div><label>Hora do fato</label><input type="time" id="hora"></div>
+  </div>
+  <div class="actions"><button class="btn ghost" id="agora">⏱ Agora</button></div>
+  <p class="hint" id="horariosAuto"></p>
+</section>
+
+<section class="card">
+  <h2>Contadores</h2>
+  <div id="contadores"></div>
+</section>
+
+<section class="card">
+  <h2>Tipo de sinistro</h2>
+  <label>Tipo</label>
+  <select id="tipo"></select>
+  <label>Subtipo</label>
+  <select id="subtipo"></select>
+  <div id="descWrap" hidden><label>Descrição (Outro / Outro Choque)</label><input id="descricao" placeholder="Descreva"></div>
+  <label>Observação (opcional)</label>
+  <textarea id="observacao" placeholder="Opcional"></textarea>
+</section>
+
+<section class="card">
+  <h2>Resumo da prévia</h2>
+  <div id="resumo"></div>
+  <div id="falta"></div>
+  <label>Nº do BOAT (depois de salvar no portal)</label>
+  <input id="boat" placeholder="Opcional — ex.: 724">
+  <div class="actions">
+    <button class="btn" id="copiar">📋 Copiar resumo</button>
+    <button class="btn green" id="whats">WhatsApp</button>
+    <button class="btn ghost" id="salvarHist">Salvar no histórico</button>
+    <button class="btn ghost" id="limpar">Nova prévia</button>
+  </div>
+  <label style="margin-top:18px">Histórico neste aparelho</label>
+  <div class="hist" id="hist"></div>
+</section>
+
+<footer>Prévia de Acidente · Ferramenta de apoio — não acessa o portal nem salva o BOAT<br>Os dados ficam só neste aparelho.</footer>
+<div class="saved" id="saved">✔ Salvo</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const RODS=["SC-401","SC-402","SC-403","SC-404","SC-405","SC-406","SC-281","A401A","BR-101","BR-282","Outra"];
+const MUN={"SC-401":"Florianópolis","SC-402":"Florianópolis","SC-403":"Florianópolis","SC-404":"Florianópolis","SC-405":"Florianópolis","SC-406":"Florianópolis","SC-281":"São José","A401A":"Florianópolis","BR-101":"São José","BR-282":"Florianópolis"};
+const TIPOS={
+ "Atropelamento":["Pedestre","Animal"],
+ "Abalroamento":["Mesmo sentido","Longitudinal mesmo sentido","Sentido oposto","Transversal","Transversal frontal"],
+ "Colisão":["Frontal","Traseira","Lateral mesmo sentido","Lateral sentido oposto","Transversal"],
+ "Choque":["Veículo parado","Objeto fixo","Outro Choque"],
+ "Saída de pista":["Simples","Seguida de choque","Seguida de capotamento","Seguida de tombamento","Outra Saída de Pista"],
+ "Capotamento":["Capotamento"],
+ "Tombamento":["Tombamento"],
+ "Outro":["Outro"],
+ "ROAT":["ROAT"]};
+const CTRS=[["mortos","Mortos"],["graves","Feridos graves"],["leves","Feridos leves"],["ilesos","Ilesos"],["veiculos","Veículos envolvidos"]];
+let S={rod:"SC-405",tipo:"Abalroamento",subtipo:"Longitudinal mesmo sentido",mortos:0,graves:0,leves:0,ilesos:0,veiculos:1};
+try{const d=localStorage.getItem("previaAcidente");if(d)S=Object.assign(S,JSON.parse(d));}catch(e){}
+
+const chips=$("rodChips");
+RODS.forEach(r=>{const b=document.createElement("button");b.textContent=r;b.dataset.r=r;b.onclick=()=>{S.rod=r;paint();if(MUN[r]&&!$("municipio").value)$("municipio").value=MUN[r];save();};chips.appendChild(b);});
+function paint(){[...chips.children].forEach(b=>b.classList.toggle("on",b.dataset.r===S.rod));$("rodOutra").hidden=S.rod!=="Outra";}
+
+const tc=$("contadores");
+CTRS.forEach(([k,label])=>{const d=document.createElement("div");d.className="ctr";
+ d.innerHTML=`<button data-a="-1">−</button><span>${label}</span><span class="n" id="n_${k}">${S[k]}</span><button data-a="1">+</button>`;
+ d.querySelectorAll("button").forEach(b=>b.onclick=()=>{S[k]=Math.max(0,S[k]+Number(b.dataset.a));$("n_"+k).textContent=S[k];save();});
+ tc.appendChild(d);});
+
+const tipoSel=$("tipo"),subSel=$("subtipo");
+Object.keys(TIPOS).forEach(t=>{const o=document.createElement("option");o.textContent=t;tipoSel.appendChild(o);});
+function paintSub(){subSel.innerHTML="";TIPOS[tipoSel.value].forEach(s=>{const o=document.createElement("option");o.textContent=s;subSel.appendChild(o);});
+ if(TIPOS[tipoSel.value].includes(S.subtipo))subSel.value=S.subtipo;
+ $("descWrap").hidden=!(subSel.value==="Outro Choque"||tipoSel.value==="Outro"||subSel.value==="Outra Saída de Pista");}
+tipoSel.value=S.tipo||"Abalroamento";paintSub();
+tipoSel.onchange=()=>{S.tipo=tipoSel.value;S.subtipo=TIPOS[S.tipo][0];paintSub();save();};
+subSel.onchange=()=>{S.subtipo=subSel.value;paintSub();save();};
+
+const FIELDS=["protocolo","km","municipio","referencia","data","hora","descricao","observacao","boat","rodOutra"];
+function collect(){const o={rod:S.rod,tipo:tipoSel.value,subtipo:subSel.value};CTRS.forEach(([k])=>o[k]=S[k]);FIELDS.forEach(f=>o[f]=$(f).value);return o;}
+function save(){S=Object.assign(S,collect());try{localStorage.setItem("previaAcidente",JSON.stringify(S));}catch(e){}build();}
+function load(){FIELDS.forEach(f=>{if(S[f]!==undefined)$(f).value=S[f];});CTRS.forEach(([k])=>$("n_"+k).textContent=S[k]);tipoSel.value=S.tipo||"Abalroamento";paintSub();paint();build();renderHist();}
+FIELDS.forEach(f=>$(f).addEventListener("input",save));
+$("descricao").addEventListener("input",save);$("observacao").addEventListener("input",save);
+
+function kmFmt(v){if(!v)return"";v=String(v).replace(".",",").trim();if(!v)return"";const p=v.split(",");let m=(p[1]||"").padEnd(3,"0").slice(0,3);return p[0]+","+m;}
+function addMin(data,hora,min){if(!data||!hora)return null;const d=new Date(data+"T"+hora+":00");d.setMinutes(d.getMinutes()+min);return d;}
+function fmtDT(d){if(!d)return"";const p=n=>String(n).padStart(2,"0");return `${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`;}
+function build(){const o=collect();const com=addMin(o.data,o.hora,15),ate=addMin(o.data,o.hora,25);
+ $("horariosAuto").textContent=(com&&ate)?`Comunicação: ${fmtDT(com)} · Atendimento: ${fmtDT(ate)}`:"Informe data e hora do fato para calcular comunicação (+15) e atendimento (+25).";
+ const nat=(o.leves+o.graves+o.mortos)>0?"Sinistro com vítima":"Sinistro sem vítima";
+ let L=["*PRÉVIA DE ACIDENTE — BOAT*","Origem: SADE"];
+ if(o.protocolo)L.push(`Protocolo: ${o.protocolo}`);
+ const rod=o.rod==="Outra"?(o.rodOutra||""):o.rod;
+ L.push(`Local: ${rod}${o.km?" km "+kmFmt(o.km):""}${o.municipio?" — "+o.municipio:""}`);
+ if(o.referencia)L.push(`Referência: ${o.referencia}`);
+ if(o.data&&o.hora){const[a,m,d]=o.data.split("-");L.push(`Fato: ${d}/${m}/${a} às ${o.hora}`);L.push(`Comunicação: ${fmtDT(com)} · Atendimento: ${fmtDT(ate)}`);}
+ L.push(`Mortos: ${o.mortos} · Feridos graves: ${o.graves} · Feridos leves: ${o.leves} · Ilesos: ${o.ilesos}`);
+ L.push(`Veículos envolvidos: ${o.veiculos}`);
+ L.push(`Natureza: ${nat}`);
+ L.push(`Tipo: ${o.tipo} — ${o.subtipo}${o.descricao?" ("+o.descricao+")":""}`);
+ if(o.observacao)L.push(`Observação: ${o.observacao}`);
+ if(o.boat)L.push(`BOAT nº: ${o.boat}`);
+ $("resumo").innerText=L.join("\n");
+ const falta=[];if(!o.protocolo)falta.push("protocolo");if(!o.km)falta.push("km");if(!o.municipio)falta.push("município");if(!o.data||!o.hora)falta.push("data/hora do fato");
+ const f=$("falta");
+ if(falta.length){f.className="";f.textContent="Falta: "+falta.join(", ");}
+ else if(o.veiculos===0){f.className="";f.textContent="⚠ Veículos envolvidos = 0 — confira antes de salvar no portal.";}
+ else{f.className="ok";f.textContent="✔ Prévia completa — pronta para conferir e lançar no portal.";}
+}
+function toast(){const t=$("saved");t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1300);}
+$("agora").onclick=()=>{const n=new Date();const p=x=>String(x).padStart(2,"0");$("data").value=`${n.getFullYear()}-${p(n.getMonth()+1)}-${p(n.getDate())}`;$("hora").value=`${p(n.getHours())}:${p(n.getMinutes())}`;save();};
+$("copiar").onclick=async()=>{try{await navigator.clipboard.writeText($("resumo").innerText);toast();}catch(e){const r=document.createRange();r.selectNodeContents($("resumo"));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy");toast();}};
+$("whats").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent($("resumo").innerText),"_blank");
+$("salvarHist").onclick=()=>{const h=JSON.parse(localStorage.getItem("previaHist")||"[]");const o=collect();const rod=o.rod==="Outra"?(o.rodOutra||""):o.rod;h.unshift({quando:new Date().toLocaleString("pt-BR"),titulo:`Prot. ${o.protocolo||"—"} · ${rod} km ${kmFmt(o.km)}${o.boat?" · BOAT "+o.boat:""}`,texto:$("resumo").innerText});localStorage.setItem("previaHist",JSON.stringify(h.slice(0,30)));renderHist();toast();};
+function renderHist(){const h=JSON.parse(localStorage.getItem("previaHist")||"[]");$("hist").innerHTML=h.length?"":"<p class='hint'>Nenhuma prévia salva ainda.</p>";
+ h.forEach(it=>{const d=document.createElement("div");d.className="hrow";d.innerHTML=`<span>${it.quando}<br><b>${it.titulo}</b></span>`;const b=document.createElement("button");b.textContent="Copiar";b.onclick=async()=>{await navigator.clipboard.writeText(it.texto);toast();};d.appendChild(b);$("hist").appendChild(d);});}
+$("limpar").onclick=()=>{if(confirm("Começar uma prévia nova? O rascunho atual será apagado (o histórico fica).")){localStorage.removeItem("previaAcidente");location.reload();}};
+if(!S.data){const n=new Date();const p=x=>String(x).padStart(2,"0");S.data=`${n.getFullYear()}-${p(n.getMonth()+1)}-${p(n.getDate())}`;}
+load();
+</script>
+</body>
+</html>

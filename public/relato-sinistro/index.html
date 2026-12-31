@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Relato de Sinistro — PMRv</title>
+<meta name="description" content="Monte o relato de sinistro: identificação, localização, dinâmica com presume-se, vítimas e revisão final pronta para copiar.">
+<style>
+:root{--bg:#0d1526;--card:#16223c;--card2:#1c2c4e;--txt:#eef2fa;--mut:#93a5c4;--acc:#f5b301;--acc2:#1f9d63;--line:#2a3c63;--rad:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px 12px 90px;max-width:760px;margin:0 auto}
+h1{font-size:1.35rem;display:flex;gap:8px;align-items:center}
+h1 .tag{background:var(--acc);color:#141414;font-size:.68rem;font-weight:800;padding:3px 8px;border-radius:99px;letter-spacing:.4px}
+.sub{color:var(--mut);font-size:.86rem;margin:4px 0 14px}
+nav.steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+nav.steps button{flex:1 1 auto;background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:9px 6px;font-size:.8rem;font-weight:700;cursor:pointer}
+nav.steps button.on{background:var(--acc);color:#141414;border-color:var(--acc)}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:16px;margin-bottom:14px}
+section.card h2{font-size:1rem;margin-bottom:12px;color:var(--acc)}
+label{display:block;font-size:.78rem;font-weight:700;color:var(--mut);margin:12px 0 5px;text-transform:uppercase;letter-spacing:.4px}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:11px;font-size:1rem;font-family:inherit}
+textarea{min-height:96px;resize:vertical;line-height:1.45}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:520px){.row3{grid-template-columns:1fr 1fr}}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chips button{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:99px;padding:8px 13px;font-size:.86rem;cursor:pointer;font-weight:600}
+.chips button.on{background:var(--acc);color:#141414;border-color:var(--acc);font-weight:800}
+.btn{display:inline-flex;align-items:center;gap:7px;background:var(--acc);color:#141414;border:none;border-radius:11px;padding:12px 18px;font-size:.95rem;font-weight:800;cursor:pointer}
+.btn.green{background:var(--acc2);color:#fff}
+.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+.btn.sm{padding:8px 13px;font-size:.84rem}
+.btn:active{transform:scale(.98)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.item{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:12px;margin-top:10px}
+.item .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.item .head b{font-size:.92rem}
+.x{background:none;border:none;color:#ff7b72;font-size:1.05rem;cursor:pointer;padding:4px}
+#final{white-space:pre-wrap;background:#0a1120;border:1px solid var(--line);border-radius:11px;padding:14px;font-size:.94rem;line-height:1.55;min-height:140px}
+.hint{font-size:.8rem;color:var(--mut);margin-top:6px}
+.hist{font-size:.86rem}
+.hist .hrow{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center}
+.hist button{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:.8rem}
+.saved{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--acc2);color:#fff;padding:9px 18px;border-radius:99px;font-size:.84rem;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.saved.show{opacity:1}
+footer{color:var(--mut);font-size:.78rem;text-align:center;margin-top:20px;line-height:1.5}
+</style>
+</head>
+<body>
+<h1>🚓 Relato de Sinistro <span class="tag">PMRv</span></h1>
+<p class="sub">Monte o relato completo do sinistro e copie pronto. Rascunho salvo automaticamente neste aparelho.</p>
+
+<nav class="steps" id="steps">
+  <button data-s="1" class="on">1 · Identificação</button>
+  <button data-s="2">2 · Localização</button>
+  <button data-s="3">3 · Dinâmica</button>
+  <button data-s="4">4 · Vítimas</button>
+  <button data-s="5">5 · Revisão</button>
+</nav>
+
+<section class="card" data-step="1">
+  <h2>1 · Identificação</h2>
+  <div class="row">
+    <div><label>Data do fato</label><input type="date" id="data"></div>
+    <div><label>Hora do fato</label><input type="time" id="hora"></div>
+  </div>
+  <div class="row">
+    <div><label>Protocolo SADE</label><input id="protocolo" inputmode="numeric" placeholder="Ex.: 11726808"></div>
+    <div><label>Nº BOAT (se já houver)</label><input id="boat" placeholder="Opcional"></div>
+  </div>
+  <div class="row">
+    <div><label>Viatura (PM-)</label><input id="viatura" placeholder="Ex.: 2025"></div>
+    <div><label>Posto</label><input id="posto" placeholder="Ex.: P19"></div>
+  </div>
+  <label>Guarnição</label>
+  <input id="guarnicao" placeholder="Ex.: Cb Cabral e Cb Jeferson">
+</section>
+
+<section class="card" data-step="2" hidden>
+  <h2>2 · Localização</h2>
+  <label>Rodovia</label>
+  <div class="chips" id="rodChips"></div>
+  <input id="rodOutra" placeholder="Outra rodovia (sigla)" style="margin-top:8px" hidden>
+  <div class="row">
+    <div><label>Km</label><input id="km" inputmode="decimal" placeholder="Ex.: 4,900"></div>
+    <div><label>Sentido</label>
+      <select id="sentido"><option value="">—</option><option>Crescente</option><option>Decrescente</option><option>Ambos os sentidos</option></select></div>
+  </div>
+  <label>Município (sugerido pela rodovia — confira)</label>
+  <input id="municipio" placeholder="Município/UF">
+  <label>Ponto de referência</label>
+  <input id="referencia" placeholder="Opcional">
+</section>
+
+<section class="card" data-step="3" hidden>
+  <h2>3 · Natureza e Dinâmica</h2>
+  <div class="row">
+    <div><label>Natureza</label>
+      <select id="natureza"><option>Sinistro com vítima</option><option>Sinistro sem vítima</option></select></div>
+    <div><label>Tipo de sinistro</label>
+      <select id="tipo">
+        <option>Abalroamento longitudinal mesmo sentido</option><option>Abalroamento transversal</option>
+        <option>Colisão traseira</option><option>Colisão frontal</option><option>Choque</option>
+        <option>Saída de pista</option><option>Capotamento</option><option>Tombamento</option>
+        <option>Atropelamento</option><option>Outro</option>
+      </select></div>
+  </div>
+  <label>Dinâmica do sinistro (sempre com “presume-se”, sem apontar culpados)</label>
+  <textarea id="dinamica" placeholder="Presume-se que..."></textarea>
+  <div class="actions"><button class="btn ghost sm" id="btnPresume">Inserir início “Presume-se que…”</button></div>
+
+  <label style="margin-top:18px">Envolvidos e relatos individuais</label>
+  <div id="envolvidos"></div>
+  <div class="actions"><button class="btn ghost sm" id="addEnv">+ Adicionar envolvido</button></div>
+</section>
+
+<section class="card" data-step="4" hidden>
+  <h2>4 · Vítimas</h2>
+  <p class="hint">Preencha só se houver vítima. Deixe vazio em sinistro sem vítima.</p>
+  <div id="vitimas"></div>
+  <div class="actions"><button class="btn ghost sm" id="addVit">+ Adicionar vítima</button></div>
+</section>
+
+<section class="card" data-step="5" hidden>
+  <h2>5 · Revisão Final</h2>
+  <div id="final" contenteditable="true"></div>
+  <div class="actions">
+    <button class="btn" id="copiar">📋 Copiar relato</button>
+    <button class="btn green" id="whats">Enviar no WhatsApp</button>
+    <button class="btn ghost" id="salvarHist">Salvar no histórico</button>
+    <button class="btn ghost" id="limpar">Novo relato</button>
+  </div>
+  <label style="margin-top:18px">Histórico neste aparelho</label>
+  <div class="hist" id="hist"></div>
+</section>
+
+<footer>Relato de Sinistro · Ferramenta de apoio ao policial rodoviário<br>Os dados ficam só neste aparelho (rascunho e histórico locais).</footer>
+<div class="saved" id="saved">✔ Salvo</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const RODS=["SC-401","SC-402","SC-403","SC-404","SC-405","SC-406","SC-281","SC-A401A","BR-101","BR-282","Outra"];
+const MUN={"SC-401":"Florianópolis/SC","SC-402":"Florianópolis/SC","SC-403":"Florianópolis/SC","SC-404":"Florianópolis/SC","SC-405":"Florianópolis/SC","SC-406":"Florianópolis/SC","SC-281":"São José/SC","SC-A401A":"Florianópolis/SC","BR-101":"São José/SC","BR-282":"Florianópolis/SC"};
+let S={rod:"SC-405",env:[],vit:[]};
+try{const d=localStorage.getItem("relatoSinistro");if(d)S=JSON.parse(d);}catch(e){}
+if(!S.env||!S.env.length)S.env=[{nome:"",veiculo:"",relato:""}];
+if(!S.vit)S.vit=[];
+
+const chips=$("rodChips");
+RODS.forEach(r=>{const b=document.createElement("button");b.textContent=r;b.dataset.r=r;b.onclick=()=>{S.rod=r;paintChips();if(MUN[r]&&!$("municipio").value)$("municipio").value=MUN[r];save();};chips.appendChild(b);});
+function paintChips(){[...chips.children].forEach(b=>b.classList.toggle("on",b.dataset.r===S.rod));$("rodOutra").hidden=S.rod!=="Outra";}
+
+function envCard(e,i){const d=document.createElement("div");d.className="item";
+ d.innerHTML=`<div class="head"><b>Envolvido ${i+1}</b><button class="x" title="Remover">✕</button></div>
+ <label>Nome do condutor</label><input data-k="nome" value="${e.nome||""}" placeholder="Nome">
+ <label>Veículo (modelo – cor – placas)</label><input data-k="veiculo" value="${e.veiculo||""}" placeholder="Ex.: HONDA/CG 160 FAN – branca – ABC1D23">
+ <label>Relato individual</label><textarea data-k="relato" placeholder="Relata o condutor que...">${e.relato||""}</textarea>`;
+ d.querySelector(".x").onclick=()=>{S.env.splice(i,1);renderEnv();save();};
+ d.querySelectorAll("input,textarea").forEach(el=>el.oninput=()=>{S.env[i][el.dataset.k]=el.value;save();});
+ return d;}
+function renderEnv(){$("envolvidos").innerHTML="";S.env.forEach((e,i)=>$("envolvidos").appendChild(envCard(e,i)));}
+$("addEnv").onclick=()=>{S.env.push({nome:"",veiculo:"",relato:""});renderEnv();save();};
+
+function vitCard(v,i){const d=document.createElement("div");d.className="item";
+ d.innerHTML=`<div class="head"><b>Vítima ${i+1}</b><button class="x" title="Remover">✕</button></div>
+ <div class="row"><div><label>Nome</label><input data-k="nome" value="${v.nome||""}"></div>
+ <div><label>Lesões</label><input data-k="lesao" value="${v.lesao||""}" placeholder="Ex.: ferimento leve"></div></div>
+ <label>Destino / atendimento</label><input data-k="destino" value="${v.destino||""}" placeholder="Ex.: conduzida ao Hospital Celso Ramos pelo ASU">`;
+ d.querySelector(".x").onclick=()=>{S.vit.splice(i,1);renderVit();save();};
+ d.querySelectorAll("input").forEach(el=>el.oninput=()=>{S.vit[i][el.dataset.k]=el.value;save();});
+ return d;}
+function renderVit(){$("vitimas").innerHTML="";S.vit.forEach((v,i)=>$("vitimas").appendChild(vitCard(v,i)));}
+$("addVit").onclick=()=>{S.vit.push({nome:"",lesao:"",destino:""});renderVit();save();};
+
+const FIELDS=["data","hora","protocolo","boat","viatura","posto","guarnicao","km","sentido","municipio","referencia","natureza","tipo","dinamica","rodOutra"];
+function collect(){const o={rod:S.rod,env:S.env,vit:S.vit};FIELDS.forEach(f=>o[f]=$(f).value);return o;}
+function save(){S=Object.assign(S,collect());try{localStorage.setItem("relatoSinistro",JSON.stringify(S));}catch(e){}buildFinal();}
+function load(){FIELDS.forEach(f=>{if(S[f]!==undefined&&$(f))$(f).value=S[f];});paintChips();renderEnv();renderVit();buildFinal();renderHist();}
+FIELDS.forEach(f=>{const el=$(f);if(el)el.addEventListener("input",save);});
+$("btnPresume").onclick=()=>{const t=$("dinamica");if(!/presume-se/i.test(t.value))t.value="Presume-se que "+t.value.charAt(0).toLowerCase()+t.value.slice(1);save();};
+
+function fmtData(iso){if(!iso)return"";const[a,m,d]=iso.split("-");return `${d}/${m}/${a}`;}
+function rodNome(o){return o.rod==="Outra"?(o.rodOutra||""):o.rod;}
+function buildFinal(){const o=Object.assign({},S,collect());
+ let L=[];
+ L.push("*RELATO DE SINISTRO*");
+ if(o.data||o.hora)L.push(`Data: ${fmtData(o.data)}${o.hora?" · "+o.hora:""}`);
+ if(o.protocolo)L.push(`Protocolo SADE: ${o.protocolo}`);
+ if(o.boat)L.push(`BOAT nº: ${o.boat}`);
+ let loc=`Local: Rodovia ${rodNome(o)}`;
+ if(o.km)loc+=`, km ${o.km}`;
+ if(o.sentido)loc+=`, sentido ${o.sentido.toLowerCase()}`;
+ if(o.municipio)loc+=` — ${o.municipio}`;
+ L.push(loc);
+ if(o.referencia)L.push(`Referência: ${o.referencia}`);
+ if(o.viatura||o.posto)L.push(`Atendimento: Viatura PM-${o.viatura||"—"}${o.posto?" · Posto "+o.posto:""}${o.guarnicao?" · Guarnição: "+o.guarnicao:""}`);
+ L.push(`Natureza: ${o.natureza||""} — ${o.tipo||""}`);
+ if(o.dinamica)L.push(`\n*DINÂMICA*\n${o.dinamica}`);
+ const envs=(o.env||[]).filter(e=>e.nome||e.veiculo||e.relato);
+ if(envs.length){L.push("\n*RELATOS INDIVIDUAIS*");envs.forEach((e,i)=>{L.push(`\n${i+1}. ${e.nome||"Condutor"}${e.veiculo?" — veículo "+e.veiculo:""}\n${e.relato||""}`);});}
+ const vits=(o.vit||[]).filter(v=>v.nome||v.lesao||v.destino);
+ if(vits.length){L.push("\n*VÍTIMAS*");vits.forEach(v=>L.push(`• ${v.nome||"—"}${v.lesao?" — "+v.lesao:""}${v.destino?" — "+v.destino:""}`));}
+ $("final").innerText=L.join("\n");
+}
+function toast(){const t=$("saved");t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1300);}
+$("copiar").onclick=async()=>{try{await navigator.clipboard.writeText($("final").innerText);toast();}catch(e){const r=document.createRange();r.selectNodeContents($("final"));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy");toast();}};
+$("whats").onclick=()=>window.open("https://wa.me/?text="+encodeURIComponent($("final").innerText),"_blank");
+$("salvarHist").onclick=()=>{const h=JSON.parse(localStorage.getItem("relatoHist")||"[]");const o=collect();h.unshift({quando:new Date().toLocaleString("pt-BR"),titulo:`${rodNome(o)} km ${o.km||""} — ${o.tipo||""}`,texto:$("final").innerText});localStorage.setItem("relatoHist",JSON.stringify(h.slice(0,30)));renderHist();toast();};
+function renderHist(){const h=JSON.parse(localStorage.getItem("relatoHist")||"[]");$("hist").innerHTML=h.length?"":"<p class='hint'>Nenhum relato salvo ainda.</p>";
+ h.forEach((it,i)=>{const d=document.createElement("div");d.className="hrow";d.innerHTML=`<span>${it.quando}<br><b>${it.titulo}</b></span>`;const b=document.createElement("button");b.textContent="Copiar";b.onclick=async()=>{await navigator.clipboard.writeText(it.texto);toast();};d.appendChild(b);$("hist").appendChild(d);});}
+$("limpar").onclick=()=>{if(confirm("Começar um relato novo? O rascunho atual será apagado (o histórico fica).")){localStorage.removeItem("relatoSinistro");location.reload();}};
+
+document.querySelectorAll("#steps button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll("#steps button").forEach(x=>x.classList.toggle("on",x===b));
+ document.querySelectorAll("section.card").forEach(s=>s.hidden=s.dataset.step!==b.dataset.s);
+ if(b.dataset.s==="5")buildFinal();
+ window.scrollTo({top:0,behavior:"smooth"});
+});
+if(!$("data").value&&!S.data){const h=new Date();$("data").value=h.toISOString().slice(0,10);}
+load();
+</script>
+</body>
+</html>
