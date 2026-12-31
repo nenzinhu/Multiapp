@@ -195,6 +195,6 @@ test("hidden area is excluded by default and only appears when enabled", () => {
 test("ensurePmscLinks adds PMSC sites once without duplicating", () => {
   const base = { version: 1, categories: [], links: [link({ id: "a", name: "Conecta", url: "https://conecta.example/", category: "PMSC" })] };
   const once = ensurePmscLinks(base, 1000);
-  assert.equal(once.links.filter((l) => l.category === "PMSC").length, 6);
+  assert.equal(once.links.filter((l) => l.category === "PMSC").length, 8);
   assert.equal(ensurePmscLinks(once, 2000), once);
 });

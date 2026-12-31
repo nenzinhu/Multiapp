@@ -242,6 +242,8 @@ export const PMSC_SITES: Array<{ id: string; name: string; url: string }> = [
   { id: "pmsc-livro-de-partes", name: "Livro de Partes", url: "https://intranet.pm.sc.gov.br/livrodepartes/livro/admin" },
   { id: "pmsc-sso-policial", name: "SSO Policial", url: "https://ssopolicial.pm.sc.gov.br/" },
   { id: "pmsc-sade", name: "SADE", url: "https://sade.pm.sc.gov.br/" },
+  { id: "pmsc-relato-sinistro", name: "Relato de Sinistro", url: "https://multiapp-phi.vercel.app/relato-sinistro/" },
+  { id: "pmsc-previa-acidente", name: "Prévia de Acidente", url: "https://multiapp-phi.vercel.app/previa-acidente/" },
 ];
 
 /** Adds missing PMSC service sites once, deduped by URL and name. */
